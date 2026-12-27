@@ -1,0 +1,21 @@
+{
+  "source": "manual",
+  "updated_at": 1766854080,
+  "stale": false,
+  "grades_by_trimester": {
+    "1": {
+      "Алгебра": [
+        {
+          "value": 5,
+          "date": "12.10",
+          "type": "Контрольная"
+        }
+      ]
+    },
+    "2": {},
+    "3": {}
+  },
+  "homework_by_subject": {
+    "Алгебра": "№ 145–148"
+  }
+}

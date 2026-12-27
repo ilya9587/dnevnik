@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0d14" />
+  <title>SmartDiary — NetSchool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --surface: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #7c6cff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 18% 8%, rgba(124, 108, 255, 0.22), transparent 42%),
+        radial-gradient(circle at 88% 22%, rgba(56, 189, 248, 0.12), transparent 38%),
+        var(--bg);
+      color: #f4f6fb;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+    }
+
+    .days-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      padding-bottom: 4px;
+    }
+    .days-strip::-webkit-scrollbar { display: none; }
+
+    .ios-date-input {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      display: block;
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 10px 14px;
+      color: #f4f6fb;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    .scroll-area {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 16px 24px;
+    }
+
+    .top-safe {
+      padding-top: calc(env(safe-area-inset-top) + 12px);
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      flex-shrink: 0;
+      background: rgba(13, 16, 26, 0.92);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px);
+    }
+
+    .desktop-sidebar { display: none; }
+
+    @media (min-width: 768px) {
+      .app-shell {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        height: 100dvh;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+
+      .desktop-sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 24px 16px;
+        border-right: 1px solid rgba(255, 255, 255, 0.09);
+      }
+
+      .desktop-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        height: 100dvh;
+        overflow: hidden;
+      }
+
+      .top-safe {
+        padding-top: 24px;
+        padding-left: 28px;
+        padding-right: 28px;
+      }
+
+      .scroll-area {
+        padding: 16px 28px 36px;
+      }
+
+      nav.tab-bar {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="desktop-sidebar">
+      <div class="px-3 mb-4">
+        <div class="text-lg font-bold tracking-tight">SmartDiary</div>
+        <div class="text-xs text-slate-400">GitHub Pages · Offline-ready</div>
+      </div>
+      <button data-tab="today" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-2xl text-sm font-medium bg-white/10 text-white">Сегодня</button>
+      <button data-tab="diary" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-2xl text-sm font-medium text-slate-400 hover:text-white">Дневник</button>
+      <button data-tab="grades" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-2xl text-sm font-medium text-slate-400 hover:text-white">Оценки</button>
+    </aside>
+
+    <div class="desktop-main flex-1 flex flex-col min-h-0">
+      <header class="top-safe px-4 pb-3 flex items-center justify-between gap-2 flex-shrink-0">
+        <div class="min-w-0">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 truncate">Временное расписание · 1 смена</div>
+          <h1 id="page-title" class="text-2xl md:text-3xl font-bold tracking-tight">Сегодня</h1>
+        </div>
+        <div class="glass rounded-full px-3 py-1.5 flex items-center gap-2 text-xs text-emerald-300 flex-shrink-0">
+          <span id="source-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="source-badge">netschool_cache.json</span>
+        </div>
+      </header>
+
+      <main id="content" class="scroll-area"></main>
+
+      <nav class="tab-bar">
+        <button data-tab="today" class="nav-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-xs font-medium text-white bg-white/10">
+          <span>Сегодня</span>
+        </button>
+        <button data-tab="diary" class="nav-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-xs font-medium text-slate-400">
+          <span>Дневник</span>
+        </button>
+        <button data-tab="grades" class="nav-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-xs font-medium text-slate-400">
+          <span>Оценки</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Шторка / модалка редактирования ДЗ -->
+    <div id="sheet-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-end md:items-center justify-center p-0 md:p-4 z-50">
+      <div class="w-full max-w-[480px] bg-[#141826] border border-white/15 rounded-t-3xl md:rounded-3xl p-4 md:p-6 pb-7 md:pb-6 overflow-x-hidden">
+        <div class="w-10 h-1 rounded-full bg-white/20 mx-auto mb-3 md:hidden"></div>
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span id="sheet-date-badge" class="px-2.5 py-1 rounded-lg bg-[#7c6cff]/25 text-[#b7aeff] text-xs font-semibold flex-shrink-0">ПН</span>
+          <button id="sheet-close" class="w-8 h-8 rounded-full bg-white/10 text-slate-300 flex items-center justify-center flex-shrink-0">×</button>
+        </div>
+        <div id="sheet-subject" class="text-xl font-bold">Алгебра</div>
+        <div id="sheet-meta" class="text-xs text-slate-400 mb-3">Урок 1 · 08:00–08:40</div>
+
+        <div id="sheet-ns-box" class="glass rounded-2xl p-3 mb-3">
+          <div class="flex items-center gap-2 text-xs text-sky-300 font-semibold mb-1">
+            <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-[10px] flex-shrink-0">NS</span>
+            <span>Домашнее задание из NetSchool</span>
+          </div>
+          <div id="sheet-ns-text" class="text-sm text-slate-200">—</div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2 text-xs font-medium text-slate-200">
+            <span class="px-1.5 py-0.5 rounded bg-[#7c6cff]/30 text-[#c9c2ff] text-[10px] flex-shrink-0">Я</span>
+            <span>Моя заметка / ДЗ</span>
+          </div>
+          <span class="text-[11px] text-slate-400 flex-shrink-0">Авто-дата след. урока</span>
+        </div>
+
+        <input id="sheet-date" type="date" class="ios-date-input mb-2.5" />
+        <textarea id="sheet-note" rows="3" placeholder="Впиши домашку, если учитель не задал в NetSchool или расписание сдвинулось..." class="w-full rounded-2xl bg-white/5 border border-white/15 p-3 text-sm text-white outline-none focus:border-[#7c6cff] mb-3"></textarea>
+
+        <div class="flex items-center gap-2">
+          <button id="sheet-delete" class="px-4 py-3 rounded-2xl bg-white/10 text-slate-300 text-sm font-medium flex-shrink-0">Удалить «Я»</button>
+          <button id="sheet-save" class="flex-1 py-3 rounded-2xl bg-[#7c6cff] text-white text-sm font-semibold">Сохранить ДЗ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Модалка подробностей по оценкам предмета -->
+    <div id="grade-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-end md:items-center justify-center p-0 md:p-4 z-50">
+      <div class="w-full max-w-[480px] bg-[#141826] border border-white/15 rounded-t-3xl md:rounded-3xl p-5 overflow-x-hidden">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <div id="grade-trimester-label" class="text-[11px] uppercase tracking-wider text-slate-400">История оценок · 2 триместр</div>
+            <h2 id="grade-subject" class="text-xl font-bold">Алгебра</h2>
+          </div>
+          <button id="grade-close" class="w-8 h-8 rounded-full bg-white/10 text-slate-300 flex items-center justify-center flex-shrink-0">×</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <div class="glass rounded-2xl p-3">
+            <div class="text-[11px] text-slate-400">Средний балл</div>
+            <div id="grade-avg" class="text-2xl font-bold text-[#b7aeff]">—</div>
+          </div>
+          <div class="glass rounded-2xl p-3">
+            <div class="text-[11px] text-slate-400">До 4.50</div>
+            <div id="grade-target" class="text-sm font-semibold text-emerald-300 mt-1">—</div>
+          </div>
+        </div>
+        <div id="grade-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "smart_diary_custom_hw_v1";
+    const CACHE_STORAGE_KEY = "smart_diary_cache_backup_v1";
+    const DAY_ORDER = ["mon", "tue", "wed", "thu", "fri"];
+    const TRIMESTERS = [
+      { id: 1, label: "1 триместр" },
+      { id: 2, label: "2 триместр" },
+      { id: 3, label: "3 триместр" }
+    ];
+
+    const FALLBACK_SCHEDULE = {
+      settings: { shift: 1, breakPromptMinutes: 10 },
+      bells: [
+        { num: 1, start: "08:00", end: "08:40" },
+        { num: 2, start: "08:50", end: "09:30" },
+        { num: 3, start: "09:40", end: "10:20" },
+        { num: 4, start: "10:25", end: "11:05" },
+        { num: 5, start: "11:15", end: "11:55" },
+        { num: 6, start: "12:00", end: "12:40" },
+        { num: 7, start: "12:45", end: "13:25" }
+      ],
+      days: {
+        mon: { label: "Пн", full: "Понедельник", lessons: ["Химия", "Физика", "Алгебра", "История", "Английский", "ОБЗР"] },
+        tue: { label: "Вт", full: "Вторник", lessons: ["Информатика", "География", "Литература", "Геометрия", "ВиС", "Химия"] },
+        wed: { label: "Ср", full: "Среда", lessons: ["Алгебра", "Биология", "Русский язык", "Литература", "Английский", "Физика"] },
+        thu: { label: "Чт", full: "Четверг", lessons: ["Алгебра", "География", "Физика", "Русский язык", "Литература", "Общество"] },
+        fri: { label: "Пт", full: "Пятница", lessons: ["Геометрия", "Химия", "Биология", "Русский язык", "Английский", "История"] }
+      }
+    };
+
+    let gradeHistoryByTrimester = { 1: {}, 2: {}, 3: {} };
+    let homeworkBySubject = {};
+    let cacheUpdatedAt = 0;
+
+    let state = {
+      schedule: FALLBACK_SCHEDULE,
+      tab: "today",
+      trimester: 1,
+      selectedDay: "mon",
+      customHw: JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"),
+      activeLesson: null
+    };
+
+    function normalizeTrimesters(raw) {
+      const out = { 1: {}, 2: {}, 3: {} };
+      if (!raw || typeof raw !== "object") return out;
+      ["1", "2", "3"].forEach(key => {
+        const bucket = raw[key];
+        if (!bucket || typeof bucket !== "object") return;
+        Object.entries(bucket).forEach(([subj, items]) => {
+          if (Array.isArray(items)) {
+            out[Number(key)][subj] = items.map(item => ({
+              value: Number(item.value),
+              date: item.date || "",
+              type: item.type || "Оценка"
+            })).filter(x => !Number.isNaN(x.value));
+          }
+        });
+      });
+      return out;
+    }
+
+    function applyCacheData(data) {
+      if (!data || typeof data !== "object") return;
+      gradeHistoryByTrimester = normalizeTrimesters(data.grades_by_trimester);
+      homeworkBySubject = (data.homework_by_subject && typeof data.homework_by_subject === "object")
+        ? data.homework_by_subject
+        : {};
+      cacheUpdatedAt = Number(data.updated_at || 0);
+    }
+
+    function formatUpdatedLabel(ts) {
+      if (!ts) return "кэш";
+      const d = new Date(ts * 1000);
+      if (Number.isNaN(d.getTime())) return "кэш";
+      return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
+    }
+
+    function getAllSubjects() {
+      const set = new Set();
+      Object.values(state.schedule.days).forEach(d => d.lessons.forEach(s => set.add(s)));
+      return Array.from(set);
+    }
+
+    function toMinutes(hhmm) {
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function formatTimer(sec) {
+      const safe = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(safe / 60)).padStart(2, "0");
+      const s = String(safe % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function getDateIsoForDayKey(dayKey, now = new Date()) {
+      const idx = DAY_ORDER.indexOf(dayKey);
+      const currentDay = now.getDay();
+      const monday = new Date(now);
+      const diffToMon = currentDay === 0 ? -6 : 1 - currentDay;
+      monday.setDate(now.getDate() + diffToMon + Math.max(0, idx));
+      return monday.toISOString().slice(0, 10);
+    }
+
+    function buildDayEntries(dayKey, now = new Date()) {
+      const day = state.schedule.days[dayKey] || state.schedule.days.mon;
+      const dateIso = getDateIsoForDayKey(dayKey, now);
+      const bells = state.schedule.bells;
+      const lessons = day.lessons.map((subject, i) => {
+        const bell = bells[i] || { num: i + 1, start: "08:00", end: "08:40" };
+        const hist = gradeHistoryByTrimester[state.trimester]?.[subject];
+        return {
+          num: bell.num,
+          time: `${bell.start}–${bell.end}`,
+          subject,
+          grade: hist?.length ? hist[hist.length - 1].value : null,
+          nsHw: homeworkBySubject[subject] || ""
+        };
+      });
+      return { key: dayKey, label: day.label, full: day.full, date: dateIso, badge: day.label.toUpperCase(), lessons };
+    }
+
+    function getLiveStatus(now = new Date()) {
+      const mapByJsDay = { 1: "mon", 2: "tue", 3: "wed", 4: "thu", 5: "fri" };
+      const activeDayKey = mapByJsDay[now.getDay()] || "mon";
+      const isSchoolDay = Boolean(mapByJsDay[now.getDay()]);
+      const day = state.schedule.days[activeDayKey];
+      const bells = state.schedule.bells.slice(0, day.lessons.length);
+      const curSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+      if (!isSchoolDay) {
+        return { mode: "done", dayKey: activeDayKey, reason: "weekend" };
+      }
+
+      for (let i = 0; i < bells.length; i++) {
+        const startSec = toMinutes(bells[i].start) * 60;
+        const endSec = toMinutes(bells[i].end) * 60;
+
+        if (curSec >= startSec && curSec < endSec) {
+          return {
+            mode: "lesson",
+            dayKey: activeDayKey,
+            lessonNum: i + 1,
+            subject: day.lessons[i],
+            secondsLeft: endSec - curSec,
+            progress: Math.round(((curSec - startSec) / (endSec - startSec)) * 100)
+          };
+        }
+
+        if (curSec >= endSec && i + 1 < bells.length) {
+          const nextStartSec = toMinutes(bells[i + 1].start) * 60;
+          if (curSec < nextStartSec) {
+            return {
+              mode: "break",
+              dayKey: activeDayKey,
+              prevSubject: day.lessons[i],
+              nextSubject: day.lessons[i + 1],
+              secondsLeft: nextStartSec - curSec
+            };
+          }
+        }
+      }
+
+      return { mode: "done", dayKey: activeDayKey, reason: "after_school" };
+    }
+
+    function saveCustomHw() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.customHw));
+    }
+
+    function getCustomFor(subject, date) {
+      return state.customHw[`${subject}__${date}`] || "";
+    }
+
+    function findNextLessonDate(subject, afterDate) {
+      const startIdx = DAY_ORDER.findIndex(k => getDateIsoForDayKey(k) === afterDate);
+      for (let offset = 1; offset <= DAY_ORDER.length; offset++) {
+        const key = DAY_ORDER[(Math.max(0, startIdx) + offset) % DAY_ORDER.length];
+        if (state.schedule.days[key].lessons.includes(subject)) {
+          return getDateIsoForDayKey(key);
+        }
+      }
+      return afterDate;
+    }
+
+    function renderLessonCard(dayEntry, lesson) {
+      const custom = getCustomFor(lesson.subject, dayEntry.date);
+      return `
+        <button data-open-lesson="${dayEntry.key}|${lesson.num}" class="w-full text-left glass rounded-2xl p-3.5 active:scale-[0.99] transition">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-sm font-semibold flex-shrink-0">${lesson.num}</div>
+              <div class="min-w-0">
+                <div class="font-semibold text-[15px] truncate">${lesson.subject}</div>
+                <div class="text-xs text-slate-400">${lesson.time}</div>
+              </div>
+            </div>
+            ${lesson.grade ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold flex-shrink-0">${lesson.grade}</span>` : ""}
+          </div>
+          ${lesson.nsHw ? `<div class="mt-2.5 flex items-center gap-2 text-xs text-slate-200"><span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-semibold flex-shrink-0">NS</span><span class="truncate">${lesson.nsHw}</span></div>` : ""}
+          ${custom ? `<div class="mt-1.5 flex items-center gap-2 text-xs text-[#d6d0ff]"><span class="px-1.5 py-0.5 rounded bg-[#7c6cff]/30 text-[10px] font-semibold flex-shrink-0">Я</span><span class="truncate">${custom}</span></div>` : ""}
+        </button>
+      `;
+    }
+
+    function render() {
+      const content = document.getElementById("content");
+      const title = document.getElementById("page-title");
+      const live = getLiveStatus();
+      const todayEntry = buildDayEntries(live.dayKey);
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.classList.toggle("bg-white/10", active);
+        btn.classList.toggle("text-white", active);
+        btn.classList.toggle("text-slate-400", !active);
+      });
+
+      if (state.tab === "today") {
+        title.textContent = "Сегодня";
+        const hwCount = todayEntry.lessons.filter(l => l.nsHw || getCustomFor(l.subject, todayEntry.date)).length;
+        const grades = todayEntry.lessons.map(l => l.grade).filter(Boolean);
+        const avg = grades.length ? (grades.reduce((a, b) => a + b, 0) / grades.length).toFixed(1) : "—";
+
+        let statusCard = "";
+        if (live.mode === "lesson") {
+          statusCard = `
+            <div class="glass rounded-3xl p-4 mb-3 border-[#7c6cff]/40">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] uppercase tracking-wider text-[#b7aeff] font-semibold">Идёт урок · ${todayEntry.full}</div>
+                  <div class="text-xl font-bold mt-0.5">${live.subject}</div>
+                </div>
+                <div class="text-right">
+                  <div id="live-timer" class="text-xl font-bold tabular-nums">${formatTimer(live.secondsLeft)}</div>
+                  <div class="text-[11px] text-slate-400">до звонка</div>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/10 mt-3 overflow-hidden">
+                <div id="live-progress" class="h-full bg-[#7c6cff] rounded-full transition-all duration-500" style="width:${live.progress}%"></div>
+              </div>
+            </div>
+          `;
+        } else if (live.mode === "break") {
+          statusCard = `
+            <div class="glass rounded-3xl p-4 mb-3 border-amber-400/35">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <div class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Перемена · ${todayEntry.full}</div>
+                  <div class="text-xl font-bold mt-0.5">${live.prevSubject}</div>
+                </div>
+                <div class="text-right">
+                  <div id="live-timer" class="text-xl font-bold tabular-nums text-amber-300">${formatTimer(live.secondsLeft)}</div>
+                  <div class="text-[11px] text-slate-400">до звонка</div>
+                </div>
+              </div>
+              <button data-quick-hw="${live.dayKey}|${live.prevSubject}" class="w-full py-3 rounded-2xl bg-[#7c6cff] font-semibold text-sm mb-3">+ Записать ДЗ</button>
+              <div class="flex items-center justify-between text-xs text-slate-300 pt-2 border-t border-white/10">
+                <span class="text-slate-400">Следующий урок:</span>
+                <span class="font-semibold">${live.nextSubject}</span>
+              </div>
+            </div>
+          `;
+        } else {
+          const subtitle = live.reason === "weekend"
+            ? "Сегодня выходной — расписание показано на понедельник"
+            : "Уроки на сегодня закончились";
+          statusCard = `
+            <div class="glass rounded-3xl p-4 mb-3 border-emerald-400/30">
+              <div class="text-lg font-bold">${subtitle}</div>
+              <div class="text-xs text-slate-400 mt-1">Нажми на любой урок справа, чтобы добавить заметку или ДЗ</div>
+              <button id="open-diary-btn" class="mt-3 w-full py-2.5 rounded-2xl bg-white/10 text-sm font-medium">Открыть расписание недели</button>
+            </div>
+          `;
+        }
+
+        content.innerHTML = `
+          <div class="md:grid md:grid-cols-12 md:gap-5 items-start">
+            <div class="md:col-span-5">
+              ${statusCard}
+              <div class="grid grid-cols-3 gap-2 mb-4">
+                <div class="glass rounded-2xl p-3 text-center"><div class="text-lg font-bold">${todayEntry.lessons.length}</div><div class="text-[11px] text-slate-400">Уроков</div></div>
+                <div class="glass rounded-2xl p-3 text-center"><div class="text-lg font-bold">${hwCount}</div><div class="text-[11px] text-slate-400">Заданий</div></div>
+                <div class="glass rounded-2xl p-3 text-center"><div class="text-lg font-bold">${avg}</div><div class="text-[11px] text-slate-400">Средний</div></div>
+              </div>
+            </div>
+            <div class="md:col-span-7">
+              <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 mb-2">
+                <span>${todayEntry.full}</span>
+                <span>Нажми на урок</span>
+              </div>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                ${todayEntry.lessons.map(l => renderLessonCard(todayEntry, l)).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.tab === "diary") {
+        title.textContent = "Дневник";
+        const entry = buildDayEntries(state.selectedDay);
+        content.innerHTML = `
+          <div class="days-strip mb-4">
+            ${DAY_ORDER.map(key => {
+              const d = state.schedule.days[key];
+              const active = key === state.selectedDay;
+              return `<button data-day="${key}" class="px-4 py-2.5 rounded-2xl text-sm font-semibold flex-shrink-0 ${active ? "bg-[#7c6cff] text-white" : "glass text-slate-300"}">${d.label} · ${d.full}</button>`;
+            }).join("")}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${entry.lessons.map(l => renderLessonCard(entry, l)).join("")}
+          </div>
+        `;
+      } else {
+        title.textContent = "Оценки";
+        const trimMap = gradeHistoryByTrimester[state.trimester] || {};
+        const subjects = Array.from(new Set([...getAllSubjects(), ...Object.keys(trimMap)]));
+        content.innerHTML = `
+          <div class="days-strip mb-4">
+            ${TRIMESTERS.map(t => {
+              const active = t.id === state.trimester;
+              return `<button data-trimester="${t.id}" class="px-4 py-2 rounded-2xl text-xs font-semibold flex-shrink-0 ${active ? "bg-[#7c6cff] text-white" : "glass text-slate-300"}">${t.label}</button>`;
+            }).join("")}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${subjects.map(subj => {
+              const list = trimMap[subj] || [];
+              const avg = list.length ? (list.reduce((a, b) => a + b.value, 0) / list.length).toFixed(2) : "—";
+              const subText = list.length ? `Оценки: ${list.map(x => x.value).join(", ")}` : "Оценок пока нет";
+              return `
+                <button data-grade-subject="${subj}" class="w-full text-left glass rounded-2xl p-4 flex items-center justify-between hover:border-[#7c6cff]/60 transition">
+                  <div>
+                    <div class="font-semibold">${subj}</div>
+                    <div class="text-xs text-slate-400 mt-0.5">${subText}</div>
+                  </div>
+                  <div class="text-xl font-bold text-[#b7aeff]">${avg}</div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      bindEvents();
+    }
+
+    function openGradeModal(subj) {
+      const trimLabel = TRIMESTERS.find(t => t.id === state.trimester)?.label || "";
+      const list = gradeHistoryByTrimester[state.trimester]?.[subj] || [];
+
+      document.getElementById("grade-trimester-label").textContent = `История оценок · ${trimLabel}`;
+      document.getElementById("grade-subject").textContent = subj;
+
+      if (!list.length) {
+        document.getElementById("grade-avg").textContent = "—";
+        document.getElementById("grade-target").textContent = "Нет данных";
+        document.getElementById("grade-list").innerHTML = `
+          <div class="glass rounded-2xl p-4 text-xs text-slate-400 text-center">
+            Оценки из NetSchool за этот триместр ещё не загружены.
+          </div>
+        `;
+      } else {
+        const sum = list.reduce((a, b) => a + b.value, 0);
+        const avg = sum / list.length;
+        const neededText = avg >= 4.5
+          ? "Уже ≥ 4.50"
+          : `Нужно «5»: ${Math.max(1, Math.ceil((4.5 * list.length - sum) / 0.5))}`;
+
+        document.getElementById("grade-avg").textContent = avg.toFixed(2);
+        document.getElementById("grade-target").textContent = neededText;
+        document.getElementById("grade-list").innerHTML = list.map(item => `
+          <div class="glass rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-medium">${item.type || "Оценка"}</div>
+              <div class="text-xs text-slate-400">${item.date || ""}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-sm font-bold">${item.value}</span>
+          </div>
+        `).join("");
+      }
+
+      const backdrop = document.getElementById("grade-backdrop");
+      backdrop.classList.remove("hidden");
+      backdrop.classList.add("flex");
+    }
+
+    function openSheet(dayKey, lessonNum, autoNext = false) {
+      const entry = buildDayEntries(dayKey);
+      const lesson = entry.lessons.find(l => l.num === Number(lessonNum));
+      if (!lesson) return;
+
+      state.activeLesson = { subject: lesson.subject, sourceDate: entry.date };
+      document.getElementById("sheet-date-badge").textContent = entry.badge;
+      document.getElementById("sheet-subject").textContent = lesson.subject;
+      document.getElementById("sheet-meta").textContent = `Урок ${lesson.num} · ${lesson.time}`;
+      document.getElementById("sheet-ns-text").textContent = lesson.nsHw || "В NetSchool пока не задано";
+
+      const targetDate = autoNext ? findNextLessonDate(lesson.subject, entry.date) : entry.date;
+      document.getElementById("sheet-date").value = targetDate;
+      document.getElementById("sheet-note").value = getCustomFor(lesson.subject, targetDate) || getCustomFor(lesson.subject, entry.date);
+
+      const backdrop = document.getElementById("sheet-backdrop");
+      backdrop.classList.remove("hidden");
+      backdrop.classList.add("flex");
+    }
+
+    function closeSheet() {
+      const backdrop = document.getElementById("sheet-backdrop");
+      backdrop.classList.add("hidden");
+      backdrop.classList.remove("flex");
+      state.activeLesson = null;
+    }
+
+    function bindEvents() {
+      document.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { state.selectedDay = b.dataset.day; render(); });
+      document.querySelectorAll("[data-trimester]").forEach(b => b.onclick = () => { state.trimester = Number(b.dataset.trimester); render(); });
+      document.querySelectorAll("[data-grade-subject]").forEach(b => b.onclick = () => openGradeModal(b.dataset.gradeSubject));
+      document.querySelectorAll("[data-open-lesson]").forEach(b => {
+        b.onclick = () => {
+          const [key, num] = b.dataset.openLesson.split("|");
+          openSheet(key, num, false);
+        };
+      });
+      document.querySelectorAll("[data-quick-hw]").forEach(b => {
+        b.onclick = () => {
+          const [key, subj] = b.dataset.quickHw.split("|");
+          const entry = buildDayEntries(key);
+          const lesson = entry.lessons.find(l => l.subject === subj);
+          if (lesson) openSheet(key, lesson.num, true);
+        };
+      });
+      const openDiaryBtn = document.getElementById("open-diary-btn");
+      if (openDiaryBtn) openDiaryBtn.onclick = () => { state.tab = "diary"; render(); };
+    }
+
+    function setBadge(text, ok = true) {
+      const badge = document.getElementById("source-badge");
+      const dot = document.getElementById("source-dot");
+      if (badge) badge.textContent = text;
+      if (dot) {
+        dot.className = ok
+          ? "w-2 h-2 rounded-full bg-emerald-400"
+          : "w-2 h-2 rounded-full bg-amber-400";
+      }
+    }
+
+    async function loadAppData() {
+      let scheduleLoaded = false;
+      try {
+        const res = await fetch("./schedule.json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.days && data?.bells) {
+            state.schedule = data;
+            scheduleLoaded = true;
+          }
+        }
+      } catch {}
+
+      let cacheLoaded = false;
+      try {
+        const res = await fetch("./netschool_cache.json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          applyCacheData(data);
+          localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(data));
+          cacheLoaded = true;
+        }
+      } catch {}
+
+      if (!cacheLoaded) {
+        try {
+          const backup = localStorage.getItem(CACHE_STORAGE_KEY);
+          if (backup) {
+            applyCacheData(JSON.parse(backup));
+            setBadge("офлайн-кэш", false);
+          } else {
+            setBadge(scheduleLoaded ? "расписание" : "встроенное", false);
+          }
+        } catch {
+          setBadge("встроенное", false);
+        }
+      } else {
+        const label = cacheUpdatedAt ? `кэш · ${formatUpdatedLabel(cacheUpdatedAt)}` : "netschool_cache.json";
+        setBadge(label, true);
+      }
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+
+      render();
+    }
+
+    setInterval(() => {
+      if (state.tab !== "today") return;
+      const live = getLiveStatus();
+      const timerEl = document.getElementById("live-timer");
+      if (!timerEl) {
+        render();
+        return;
+      }
+      timerEl.textContent = formatTimer(live.secondsLeft);
+      const progressEl = document.getElementById("live-progress");
+      if (progressEl && live.progress !== undefined) {
+        progressEl.style.width = `${live.progress}%`;
+      }
+    }, 1000);
+
+    document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+    document.getElementById("sheet-close").onclick = closeSheet;
+    document.getElementById("sheet-backdrop").onclick = e => { if (e.target.id === "sheet-backdrop") closeSheet(); };
+    document.getElementById("grade-close").onclick = () => {
+      const b = document.getElementById("grade-backdrop");
+      b.classList.add("hidden"); b.classList.remove("flex");
+    };
+    document.getElementById("grade-backdrop").onclick = e => {
+      if (e.target.id === "grade-backdrop") {
+        e.currentTarget.classList.add("hidden"); e.currentTarget.classList.remove("flex");
+      }
+    };
+
+    document.getElementById("sheet-save").onclick = () => {
+      if (!state.activeLesson) return;
+      const date = document.getElementById("sheet-date").value || state.activeLesson.sourceDate;
+      const text = document.getElementById("sheet-note").value.trim();
+      const key = `${state.activeLesson.subject}__${date}`;
+      if (text) state.customHw[key] = text;
+      else delete state.customHw[key];
+      saveCustomHw();
+      closeSheet();
+      render();
+    };
+
+    document.getElementById("sheet-delete").onclick = () => {
+      if (!state.activeLesson) return;
+      const date = document.getElementById("sheet-date").value || state.activeLesson.sourceDate;
+      delete state.customHw[`${state.activeLesson.subject}__${date}`];
+      saveCustomHw();
+      document.getElementById("sheet-note").value = "";
+      closeSheet();
+      render();
+    };
+
+    loadAppData();
+  </script>
+</body>
+</html>
