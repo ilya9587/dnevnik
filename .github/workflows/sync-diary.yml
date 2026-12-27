@@ -43,7 +43,7 @@ jobs:
             cp scripts/incoming_sample.json /tmp/incoming.json
           fi
 
-           - name: Merge grades (add, update, delete)
+      - name: Merge grades (add, update, delete)
         run: |
           python scripts/merge_grades.py --cache netschool_cache.json --incoming /tmp/incoming.json --out netschool_cache.json
 
