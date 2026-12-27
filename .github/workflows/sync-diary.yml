@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       snapshot_json:
-        description: "Optional JSON payload (if omitted, uses scripts/incoming_sample.json)"
+        description: "Optional JSON payload (if omitted, uses fetch_sgo.py or scripts/incoming_sample.json)"
         required: false
         type: string
 
@@ -27,25 +27,34 @@ jobs:
 
       - name: Prepare incoming snapshot
         shell: bash
+        env:
+          SGO_URL: ${{ secrets.SGO_URL }}
+          SGO_LOGIN: ${{ secrets.SGO_LOGIN }}
+          SGO_PASSWORD: ${{ secrets.SGO_PASSWORD }}
+          SGO_COOKIE: ${{ secrets.SGO_COOKIE }}
         run: |
           if [ -n "${{ github.event.inputs.snapshot_json }}" ]; then
             printf '%s\n' "${{ github.event.inputs.snapshot_json }}" > /tmp/incoming.json
+          elif [ -n "$SGO_LOGIN" ] || [ -n "$SGO_COOKIE" ]; then
+            python scripts/fetch_sgo.py /tmp/incoming.json
+          elif [ -f scripts/incoming_live.json ]; then
+            cp scripts/incoming_live.json /tmp/incoming.json
           else
             cp scripts/incoming_sample.json /tmp/incoming.json
           fi
 
       - name: Merge grades (add, update, delete)
         run: |
-          python scripts/merge_grades.py \
-            --cache netschool_cache.json \
-            --incoming /tmp/incoming.json
+          python scripts/merge_grades.py netschool_cache.json /tmp/incoming.json netschool_cache.json
 
       - name: Commit updated cache
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add netschool_cache.json
-          if ! git diff --staged --quiet; then
+          if git diff --staged --quiet; then
+            echo "No changes in netschool_cache.json"
+          else
             git commit -m "chore: sync netschool grades cache"
             git push
           fi
