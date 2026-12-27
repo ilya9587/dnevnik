@@ -1,0 +1,51 @@
+name: Sync NetSchool Cache
+
+on:
+  schedule:
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      snapshot_json:
+        description: "Optional JSON payload (if omitted, uses scripts/incoming_sample.json)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare incoming snapshot
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.snapshot_json }}" ]; then
+            printf '%s\n' "${{ github.event.inputs.snapshot_json }}" > /tmp/incoming.json
+          else
+            cp scripts/incoming_sample.json /tmp/incoming.json
+          fi
+
+      - name: Merge grades (add, update, delete)
+        run: |
+          python scripts/merge_grades.py \
+            --cache netschool_cache.json \
+            --incoming /tmp/incoming.json
+
+      - name: Commit updated cache
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add netschool_cache.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: sync netschool grades cache"
+            git push
+          fi
