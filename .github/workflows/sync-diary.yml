@@ -32,10 +32,13 @@ jobs:
           SGO_LOGIN: ${{ secrets.SGO_LOGIN }}
           SGO_PASSWORD: ${{ secrets.SGO_PASSWORD }}
           SGO_COOKIE: ${{ secrets.SGO_COOKIE }}
+          SGO_REPORT_URL: ${{ secrets.SGO_REPORT_URL }}
+          SGO_REPORT_METHOD: ${{ secrets.SGO_REPORT_METHOD }}
+          SGO_REPORT_PAYLOAD: ${{ secrets.SGO_REPORT_PAYLOAD }}
         run: |
           if [ -n "${{ github.event.inputs.snapshot_json }}" ]; then
             printf '%s\n' "${{ github.event.inputs.snapshot_json }}" > /tmp/incoming.json
-          elif [ -n "$SGO_LOGIN" ] || [ -n "$SGO_COOKIE" ]; then
+          elif [ -n "$SGO_COOKIE" ] || [ -n "$SGO_LOGIN" ]; then
             python scripts/fetch_sgo.py /tmp/incoming.json
           elif [ -f scripts/incoming_live.json ]; then
             cp scripts/incoming_live.json /tmp/incoming.json
@@ -45,7 +48,24 @@ jobs:
 
       - name: Merge grades (add, update, delete)
         run: |
-          python scripts/merge_grades.py --cache netschool_cache.json --incoming /tmp/incoming.json --out netschool_cache.json
+          python - <<'PY'
+          import json, subprocess, sys
+          with open("/tmp/incoming.json", "r", encoding="utf-8") as f:
+              inc = json.load(f)
+          grades = inc.get("grades_by_trimester") or {}
+          hw = inc.get("homework_by_subject") or {}
+          grades_cnt = sum(len(v) for m in grades.values() for v in m.values())
+          hw_cnt = sum(len(v) for v in hw.values())
+          if grades_cnt == 0 and hw_cnt == 0 and inc.get("source") == "sgo_live":
+              print("No live grades/homework extracted yet — keeping existing netschool_cache.json")
+              sys.exit(0)
+          subprocess.run([
+              "python", "scripts/merge_grades.py",
+              "--cache", "netschool_cache.json",
+              "--incoming", "/tmp/incoming.json",
+              "--out", "netschool_cache.json",
+          ], check=True)
+          PY
 
       - name: Commit updated cache
         run: |
