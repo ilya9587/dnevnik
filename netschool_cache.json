@@ -1,6 +1,6 @@
 {
   "source": "netschool_export",
-  "updated_at": 1798392427,
+  "updated_at": 1798392620,
   "stale": false,
   "grades_by_trimester": {
     "1": {
@@ -48,9 +48,9 @@
     "Физика": "§ 28, вопросы"
   },
   "sync_stats": {
-    "added": 4,
+    "added": 0,
     "updated": 0,
-    "deleted": 1,
-    "unchanged": 0
+    "deleted": 0,
+    "unchanged": 4
   }
 }
